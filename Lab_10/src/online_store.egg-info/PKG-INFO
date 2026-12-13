@@ -1,0 +1,175 @@
+Metadata-Version: 2.4
+Name: online-store
+Version: 1.0.0
+Summary: Production-oriented REST API for an online store
+Author: Остап Гнатюк
+License-Expression: MIT
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+License-File: LICENSE
+Requires-Dist: aiosqlite>=0.20
+Requires-Dist: alembic>=1.13
+Requires-Dist: fastapi>=0.115
+Requires-Dist: httpx>=0.27
+Requires-Dist: numpy>=1.26
+Requires-Dist: pydantic-settings>=2.4
+Requires-Dist: sqlalchemy[asyncio]>=2.0
+Requires-Dist: uvicorn[standard]>=0.30
+Provides-Extra: dev
+Requires-Dist: build>=1.2; extra == "dev"
+Requires-Dist: mypy>=1.10; extra == "dev"
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.24; extra == "dev"
+Requires-Dist: pytest-cov>=5; extra == "dev"
+Requires-Dist: ruff>=0.5; extra == "dev"
+Provides-Extra: charts
+Requires-Dist: matplotlib>=3.8; extra == "charts"
+Dynamic: license-file
+
+# Інтернет-магазин — лабораторна робота №10
+
+Production-oriented Python-проєкт для варіанта 3: каталог товарів із CRUD-операціями, пошуком, фільтрацією, пагінацією, статистикою та атомарною покупкою зі списанням залишку.
+
+## Продовження попередніх лабораторних
+
+ЛР №10 завершує той самий проєкт інтернет-магазину, а не створює нову демонстраційну систему. Збережено предметну модель варіанта 3 (SKU, назва, категорія, ціна, кількість) і напрацювання попередніх етапів:
+
+- ЛР №1–6 — предметна область, моделі, бізнес-операції, файли та перевірки.
+- ЛР №7 — SQLAlchemy, SQLite і persistence/repository layer.
+- ЛР №8 — FastAPI REST API, CRUD, пагінація та покупка.
+- ЛР №9 — NumPy-аналітика, benchmark, профілювання, кеш статистики та паралельні приклади.
+- ЛР №10 — installable package, конфігурація через environment, Docker і GitHub Actions CI.
+
+Архітектура API: `FastAPI → ProductService → ProductRepository → SQLAlchemy/SQLite`. Попередні оптимізаційні модулі залишені в `src/online_store`.
+
+## Структура
+
+```text
+Lab_10/
+├── .github/workflows/ci.yml
+├── src/
+│   ├── store_api/       # REST API, service/repository, конфігурація та БД
+│   └── online_store/    # продовження аналітики й оптимізацій ЛР9
+├── tests/              # автоматичні перевірки API, store та production-конфігурації
+├── benchmarks/         # запуск вимірювань
+├── migrations/         # Alembic
+├── pyproject.toml
+├── Dockerfile
+├── compose.yaml
+├── .dockerignore
+├── .env.example
+└── README.md
+```
+
+## Вимоги
+
+- Python 3.11 або новіший.
+- Docker Engine/Desktop — для контейнерного запуску.
+
+## Встановлення та локальний запуск
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev,charts]"
+Copy-Item .env.example .env
+python main.py
+```
+
+API працює на `http://localhost:8000`; інтерактивна документація — `/docs`, альтернативна — `/redoc`, health endpoint — `/health`.
+
+Для встановлення лише production-залежностей використовуйте `python -m pip install .`. NumPy входить до основних залежностей, бо модулі продовження ЛР9 його використовують; `matplotlib` потрібен лише для побудови графіків і встановлюється extra-групою `charts`.
+
+## Конфігурація та secrets
+
+Скопіюйте `.env.example` у `.env` для локальної розробки. Pydantic Settings читає `.env` і змінні середовища процесу. Змінні середовища мають пріоритет над значеннями з `.env`.
+
+| Змінна | Типове значення | Призначення |
+|---|---|---|
+| `APP_NAME` | `Online Store API` | Назва API у OpenAPI |
+| `ENVIRONMENT` або `APP_ENV` | `development` | Середовище запуску |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./store.db` | URL асинхронної БД |
+| `LOG_LEVEL` | `INFO` | Рівень журналювання |
+
+Файл `.env` і локальна SQLite-база виключені через `.gitignore`. `.env.example` містить лише нешкідливі значення-приклади. Не додавайте паролі, токени, ключі чи реальні credentials у Git, README або Docker image; для CI використовуйте GitHub Actions Secrets.
+
+## REST API
+
+| Метод | Endpoint | Призначення |
+|---|---|---|
+| `GET` | `/health` | Стан застосунку та назва середовища |
+| `GET` | `/categories` | Перелік категорій |
+| `GET` | `/categories/{category_id}/products` | Товари категорії |
+| `GET` | `/categories/{category_id}/statistics` | Кешована статистика категорії |
+| `GET`, `POST` | `/products` | Пошук/фільтрація/пагінація та створення товару |
+| `GET`, `PATCH`, `DELETE` | `/products/{product_id}` | Читання, зміна та видалення товару |
+| `POST` | `/products/{product_id}/purchase` | Атомарна покупка зі зменшенням залишку |
+| `POST` | `/products/batch` | Паралельне отримання кількох товарів через API |
+| `GET` | `/products/statistics` | Загальна статистика каталогу |
+| `GET` | `/docs`, `/redoc` | Swagger UI та ReDoc |
+
+Для `GET /products` підтримуються параметри `category_id`, `search`, `min_price`, `max_price`, `sort_by`, `sort_order`, `page` і `page_size`. Схеми запитів і відповідей описані в OpenAPI.
+
+## Перевірки та build package
+
+Команди для локального запуску quality gates (у цьому репозиторії вони виконуються також у GitHub Actions):
+
+```powershell
+ruff check .
+ruff format --check .
+mypy src
+pytest -v
+python -m build
+```
+
+Після `python -m build` у `dist/` мають бути wheel і sdist. Щоб перевірити саме зібраний wheel в окремому середовищі:
+
+```powershell
+python -m venv .wheel-env
+.wheel-env\Scripts\python -m pip install dist\online_store-1.0.0-py3-none-any.whl
+.wheel-env\Scripts\python -c "import store_api; print(store_api.__doc__)"
+```
+
+## Docker
+
+```powershell
+docker build -t online-store:1.0 .
+docker run --rm -p 8000:8000 -e ENVIRONMENT=production online-store:1.0
+```
+
+Для контейнера з постійною SQLite-базою використовуйте Compose: сервіс передає `DATABASE_URL` та монтує named volume у `/app/data`.
+
+```powershell
+docker compose up --build -d
+Invoke-RestMethod http://localhost:8000/health
+docker compose logs -f online-store
+docker compose down
+```
+
+Дані named volume зберігаються після зупинки контейнера. Image збирається у два етапи, запускає застосунок від непривілейованого користувача та має Docker `HEALTHCHECK` для `/health`.
+
+## CI/CD
+
+Workflow `.github/workflows/ci.yml` запускається на push до `main`/`master` і на pull request. Matrix перевіряє Python 3.11 та 3.12: Ruff lint/format, mypy, pytest, wheel і sdist build, smoke-перевірку встановлення wheel, збірку Docker image та HTTP-перевірку `/health` у контейнері. Wheel публікується як CI artifact; для зеленого статусу потрібен успішний запуск workflow у GitHub.
+
+## Продовження аналізу ЛР9
+
+Benchmark і профілювання запускаються окремо від API:
+
+```powershell
+python -m online_store.benchmark
+python -m online_store.profiling --size 100000
+python -m online_store.visualize
+```
+
+Результати записуються у `results/` і не потрібні для запуску REST API. Візуалізація використовує extra-залежність `charts`.
+
+## Сценарій демонстрації
+
+1. Показати структуру `src/` та зв'язок одного магазину з ЛР1–ЛР9.
+2. Пояснити `pyproject.toml`, встановлення package та отримання wheel/sdist.
+3. Показати `.env.example`, `.gitignore` і конфігурацію через environment variables без публікації secrets.
+4. Показати CI workflow та його quality gates/build кроки.
+5. Запустити Compose, перевірити `/health`, `/docs`, CRUD і purchase endpoint.
+6. Пояснити, як модулі `online_store` зберігають напрацювання ЛР9.
