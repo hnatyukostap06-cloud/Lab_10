@@ -1,0 +1,18 @@
+services:
+  online-store:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      ENVIRONMENT: production
+      LOG_LEVEL: INFO
+      LOW_STOCK_THRESHOLD: ${LOW_STOCK_THRESHOLD:-5}
+      DATABASE_URL: sqlite+aiosqlite:////app/data/store.db
+    volumes:
+      - online-store-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  online-store-data:
